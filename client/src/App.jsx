@@ -1,191 +1,116 @@
-
-import { useState } from "react";
-import {
-  GraduationCap,
-  Send,
-  Bot,
-  User,
-  BookOpen,
-  Sparkles,
-  MessageCircle,
-  Trash2
-} from "lucide-react";
-
-import "./index.css";
-
-const preguntas = [
-  "¿Qué es la UASD?",
-  "¿Cuál es la misión de la universidad?",
-  "¿Qué establece sobre la autonomía universitaria?",
-  "¿Qué es el Claustro Mayor?",
-  "¿Cuáles son las funciones del Rector?",
-  "¿Cuáles son los derechos y deberes de los estudiantes?"
-];
+import { useState } from 'react';
+import './App.css';
 
 function App() {
-  const [mensajes, setMensajes] = useState([
+  const [messages, setMessages] = useState([
     {
-      tipo: "bot",
-      texto: "¡Hola! Soy el asistente virtual del Estatuto Orgánico de la UASD. Estoy aquí para ayudarte a consultar y comprender sus disposiciones. ¿Qué deseas saber?"
+      sender: 'bot',
+      text: '¡Hola! Soy el asistente oficial del Estatuto Orgánico de la UASD. ¿Qué deseas consultar?'
     }
   ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const [pregunta, setPregunta] = useState("");
+  const handleSend = async (e) => {
+    e.preventDefault();
+    if (!input.trim() || loading) return;
 
-  function enviarPregunta(texto = pregunta) {
-    const consulta = texto.trim();
+    const userMessage = input.trim();
+    setMessages((prev) => [...prev, { sender: 'user', text: userMessage }]);
+    setInput('');
+    setLoading(true);
 
-    if (!consulta) return;
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userMessage })
+      });
 
-    setMensajes((anteriores) => [
-      ...anteriores,
-      { tipo: "usuario", texto: consulta },
-      {
-        tipo: "bot",
-        texto: "¡Gracias por tu pregunta! Estamos preparando la conexión con Gemini para consultar el Estatuto Orgánico y ofrecerte una respuesta fundamentada en el documento oficial."
+      const data = await response.json();
+
+      if (data.success) {
+        setMessages((prev) => [...prev, { sender: 'bot', text: data.reply }]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'bot', text: `Error: ${data.error || 'No se pudo obtener respuesta.'}` }
+        ]);
       }
-    ]);
-
-    setPregunta("");
-  }
-
-  function nuevaConversacion() {
-    setMensajes([
-      {
-        tipo: "bot",
-        texto: "¡Hola! Soy el asistente virtual del Estatuto Orgánico de la UASD. ¿En qué puedo ayudarte?"
-      }
-    ]);
-  }
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        { sender: 'bot', text: 'Error de conexión con el servidor. Verifica que esté encendido.' }
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="app-container">
+    <div style={{ maxWidth: '700px', margin: '2rem auto', fontFamily: 'sans-serif', padding: '0 1rem' }}>
+      <h1 style={{ color: '#003366', textAlign: 'center' }}>Chatbot Estatuto Orgánico UASD</h1>
 
-      <header className="header">
-        <div className="brand">
-          <div className="logo">
-            <GraduationCap size={30} />
+      <div
+        style={{
+          border: '1px solid #ccc',
+          borderRadius: '8px',
+          padding: '1rem',
+          height: '420px',
+          overflowY: 'auto',
+          backgroundColor: '#f9f9f9',
+          marginBottom: '1rem'
+        }}
+      >
+        {messages.map((msg, index) => (
+          <div
+            key={index}
+            style={{
+              textAlign: msg.sender === 'user' ? 'right' : 'left',
+              marginBottom: '0.8rem'
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '0.6rem 1rem',
+                borderRadius: '12px',
+                maxWidth: '80%',
+                whiteSpace: 'pre-wrap',
+                backgroundColor: msg.sender === 'user' ? '#003366' : '#e2e8f0',
+                color: msg.sender === 'user' ? '#fff' : '#111'
+              }}
+            >
+              {msg.text}
+            </span>
           </div>
+        ))}
+        {loading && <p style={{ color: '#666', fontStyle: 'italic' }}>Consultando el Estatuto...</p>}
+      </div>
 
-          <div>
-            <h1>UASD Chatbot</h1>
-            <span>Asistente del Estatuto Orgánico</span>
-          </div>
-        </div>
-
+      <form onSubmit={handleSend} style={{ display: 'flex', gap: '0.5rem' }}>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Escribe tu pregunta sobre el Estatuto de la UASD..."
+          style={{ flex: 1, padding: '0.75rem', borderRadius: '6px', border: '1px solid #ccc' }}
+        />
         <button
-          className="new-chat"
-          onClick={nuevaConversacion}
-        >
-          <Trash2 size={17} />
-          Nueva conversación
-        </button>
-      </header>
-
-      <main className="main-content">
-
-        <section className="welcome">
-          <div className="welcome-icon">
-            <BookOpen size={30} />
-          </div>
-
-          <h2>¡Bienvenido al asistente virtual UASD!</h2>
-
-          <p>
-            Consulta información sobre el Estatuto Orgánico
-            de la Universidad Autónoma de Santo Domingo.
-          </p>
-
-          <div className="status">
-            <span className="status-dot"></span>
-            Consulta documental disponible próximamente
-          </div>
-        </section>
-
-        {mensajes.length === 1 && (
-          <section className="suggestions">
-            <h3>
-              <Sparkles size={19} />
-              Preguntas sugeridas
-            </h3>
-
-            <div className="questions-grid">
-              {preguntas.map((item, index) => (
-                <button
-                  key={index}
-                  className="question-card"
-                  onClick={() => enviarPregunta(item)}
-                >
-                  <MessageCircle size={18} />
-                  <span>{item}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section className="chat-section">
-          <div className="chat-title">
-            <h3>Conversación</h3>
-            <span>{mensajes.length} mensajes</span>
-          </div>
-
-          <div className="messages">
-            {mensajes.map((mensaje, index) => (
-              <div
-                key={index}
-                className={`message ${mensaje.tipo}`}
-              >
-                <div className="avatar">
-                  {mensaje.tipo === "bot" ? (
-                    <Bot size={21} />
-                  ) : (
-                    <User size={21} />
-                  )}
-                </div>
-
-                <div className="message-content">
-                  <strong>
-                    {mensaje.tipo === "bot" ? "UASD Chatbot" : "Tú"}
-                  </strong>
-                  <p>{mensaje.texto}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <form
-          className="input-area"
-          onSubmit={(e) => {
-            e.preventDefault();
-            enviarPregunta();
+          type="submit"
+          disabled={loading}
+          style={{
+            padding: '0.75rem 1.5rem',
+            backgroundColor: '#003366',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer'
           }}
         >
-          <input
-            type="text"
-            placeholder="Escribe tu pregunta sobre el Estatuto..."
-            value={pregunta}
-            onChange={(e) => setPregunta(e.target.value)}
-          />
-
-          <button type="submit" disabled={!pregunta.trim()}>
-            <Send size={20} />
-            <span>Enviar</span>
-          </button>
-        </form>
-
-        <p className="disclaimer">
-          Las respuestas definitivas estarán fundamentadas
-          exclusivamente en el Estatuto Orgánico de la UASD.
-        </p>
-
-      </main>
-
-      <footer>
-        Proyecto académico · Laboratorio de Lenguaje de Programación III
-      </footer>
-
+          Enviar
+        </button>
+      </form>
     </div>
   );
 }
